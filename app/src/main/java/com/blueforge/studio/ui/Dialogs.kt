@@ -1,0 +1,298 @@
+package com.blueforge.studio.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.blueforge.studio.engine.MeasurementEngine
+import com.blueforge.studio.model.BlueprintAnnotation
+import com.blueforge.studio.model.MeasureUnit
+import com.blueforge.studio.model.ScaleConfig
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScalePresetDialog(
+    currentScale: ScaleConfig,
+    onSelectPreset: (ScaleConfig) -> Unit,
+    onStartTwoPointCalibrate: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101E33),
+        title = {
+            Text("Blueprint Scale & Calibration", color = ForgeColors.CrispWhite, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onStartTwoPointCalibrate()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy)
+                ) {
+                    Text("2-Point Quick Calibrate on Drawing", fontWeight = FontWeight.Bold)
+                }
+
+                Text("Architectural Presets", color = ForgeColors.MutedGrey, fontSize = 12.sp)
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MeasurementEngine.PRESET_SCALES.forEach { preset ->
+                        FilterChip(
+                            selected = preset.label == currentScale.label,
+                            onClick = { onSelectPreset(preset) },
+                            label = { Text(preset.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = ForgeColors.CadCyan) }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TwoPointCalibrateDialog(
+    onConfirm: (Double, MeasureUnit, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputText by remember { mutableStateOf("") }
+    var selectedUnit by remember { mutableStateOf(MeasureUnit.M) }
+    var feetFrac by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101E33),
+        title = {
+            Text("Calibrate Known Length", color = ForgeColors.CrispWhite, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Enter the real-world distance between your two selected points:",
+                    color = ForgeColors.MutedGrey,
+                    fontSize = 13.sp
+                )
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    label = { Text("Known Distance (e.g. 5.0 or 3000)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MeasureUnit.entries.forEach { u ->
+                        FilterChip(
+                            selected = selectedUnit == u,
+                            onClick = { selectedUnit = u },
+                            label = { Text(u.symbol) }
+                        )
+                    }
+                }
+                if (selectedUnit == MeasureUnit.FT) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Feet-Inches Fraction (12'-6 1/2\")", color = ForgeColors.CrispWhite, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Switch(checked = feetFrac, onCheckedChange = { feetFrac = it })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val v = inputText.trim().toDoubleOrNull()
+                    if (v != null && v > 0.0) onConfirm(v, selectedUnit, feetFrac)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy)
+            ) {
+                Text("Apply Scale", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = ForgeColors.MutedGrey) }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ViewportScaleDialog(
+    onConfirm: (String, ScaleConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("Detail 1:20") }
+    var selected by remember { mutableStateOf(MeasurementEngine.PRESET_SCALES.first()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101E33),
+        title = { Text("Create Scale Viewport", color = ForgeColors.CrispWhite, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Measurements inside this box automatically use its own scale.", color = ForgeColors.MutedGrey, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Viewport Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MeasurementEngine.PRESET_SCALES.forEach { sc ->
+                        FilterChip(
+                            selected = selected.label == sc.label,
+                            onClick = { selected = sc },
+                            label = { Text(sc.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(name, selected) },
+                colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy)
+            ) { Text("Create Viewport", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = ForgeColors.MutedGrey) }
+        }
+    )
+}
+
+@Composable
+fun CalloutInputDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101E33),
+        title = { Text("Callout Annotation", color = ForgeColors.CrispWhite, fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Enter site note or RFI comment") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy)
+            ) { Text("Place Callout", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = ForgeColors.MutedGrey) }
+        }
+    )
+}
+
+@Composable
+fun AnnotationInspectorDialog(
+    annotation: BlueprintAnnotation,
+    onUpdateSubject: (String) -> Unit,
+    onCycleStatus: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var subject by remember(annotation.id) { mutableStateOf(annotation.subject) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF101E33),
+        title = { Text("Markup Properties", color = ForgeColors.CrispWhite, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it },
+                    label = { Text("Subject / Label") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF162740), RoundedCornerShape(10.dp))
+                        .clickable { onCycleStatus() }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Review Status (tap to change)", color = ForgeColors.MutedGrey, fontSize = 12.sp)
+                    Text(
+                        annotation.status.label,
+                        color = Color(annotation.status.colorHex),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        onDelete()
+                        onDismiss()
+                    },
+                    border = BorderStroke(1.dp, ForgeColors.CadRed),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Delete Markup", color = ForgeColors.CadRed)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onUpdateSubject(subject)
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy)
+            ) { Text("Save", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = ForgeColors.MutedGrey) }
+        }
+    )
+}
