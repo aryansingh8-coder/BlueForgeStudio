@@ -29,6 +29,6 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: BlueForgeStudio-v1.0-debug-apk
+          name: BlueForgeStudio-v2.0-RevuEdition-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

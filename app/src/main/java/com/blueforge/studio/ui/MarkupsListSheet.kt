@@ -24,10 +24,10 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ fun MarkupsListSheet(
     onJumpToPage: (Int) -> Unit,
     onCycleStatus: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onExportXlsx: () -> Unit,
     onExportCsv: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -62,42 +63,49 @@ fun MarkupsListSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0E1B2E),
+        containerColor = ForgeColors.PanelBg,
         contentColor = ForgeColors.CrispWhite
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("Markups List & Takeoff", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("${annotations.size} total items • Scale ${docScale.label}", fontSize = 12.sp, color = ForgeColors.MutedGrey)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Markups List & Takeoff", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("${annotations.size} items • ${docScale.label}", fontSize = 11.sp, color = ForgeColors.MutedGrey)
                 }
-                Button(
-                    onClick = onExportCsv,
-                    colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.CadCyan, contentColor = ForgeColors.DeepNavy),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Excel CSV", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = onExportCsv,
+                        shape = RoundedCornerShape(9.dp)
+                    ) {
+                        Text("CSV", color = ForgeColors.CrispWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onExportXlsx,
+                        colors = ButtonDefaults.buttonColors(containerColor = ForgeColors.RevuBlue, contentColor = ForgeColors.DeepNavy),
+                        shape = RoundedCornerShape(9.dp)
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Excel .xlsx", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // Quick Takeoff Totals Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF162740), RoundedCornerShape(12.dp))
-                    .border(1.dp, ForgeColors.GlassBorder, RoundedCornerShape(12.dp))
+                    .background(ForgeColors.SmokedSurface, RoundedCornerShape(11.dp))
+                    .border(1.dp, ForgeColors.GlassBorder, RoundedCornerShape(11.dp))
                     .padding(10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
@@ -114,25 +122,18 @@ fun MarkupsListSheet(
 
                 TakeoffStat("Total Area", totalAreaTxt)
                 TakeoffStat("Total Length", totalLenTxt)
-                TakeoffStat("Counts", "${counts.size} pcs")
+                TakeoffStat("Count Pins", "${counts.size} pcs")
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             if (annotations.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No markups yet. Pick a measurement or markup tool on the left.", color = ForgeColors.MutedGrey, fontSize = 13.sp)
+                Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                    Text("No markups yet. Select any tool on the right rail.", color = ForgeColors.MutedGrey, fontSize = 12.sp)
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(annotations, key = { it.id }) { ann ->
@@ -140,50 +141,47 @@ fun MarkupsListSheet(
                             is BlueprintAnnotation.DistanceDim -> ann.formattedText
                             is BlueprintAnnotation.AreaMeasure -> "${ann.formattedText}${if (ann.holes.isNotEmpty()) " (${ann.holes.size} cutout)" else ""}"
                             is BlueprintAnnotation.PerimeterMeasure -> ann.formattedText
+                            is BlueprintAnnotation.AngleMeasure -> ann.formattedText
                             is BlueprintAnnotation.CountPin -> "${ann.groupName} #${ann.indexNumber}"
-                            is BlueprintAnnotation.RevCloud -> "Rev Cloud"
+                            is BlueprintAnnotation.RevCloud -> "Revision Cloud"
                             is BlueprintAnnotation.CalloutNote -> ann.text
-                            is BlueprintAnnotation.FreehandPath -> "Freehand"
+                            is BlueprintAnnotation.TextMarkup -> "${ann.text} (${ann.style.font.displayName})"
+                            is BlueprintAnnotation.StampMarkup -> ann.stampTitle
+                            is BlueprintAnnotation.HighlightPath -> "Highlight"
+                            is BlueprintAnnotation.FreehandPath -> "Pen Markup"
+                            is BlueprintAnnotation.PhotoCapturePin -> "Photo: ${ann.caption}"
                         }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF142338), RoundedCornerShape(10.dp))
-                                .clickable {
-                                    onJumpToPage(ann.page)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .background(ForgeColors.SmokedSurface, RoundedCornerShape(9.dp))
+                                .clickable { onJumpToPage(ann.page); onDismiss() }
+                                .padding(horizontal = 11.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .background(Color(ann.colorHex), CircleShape)
-                            )
-                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.size(9.dp).background(Color(ann.colorHex), CircleShape))
+                            Spacer(Modifier.width(9.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(ann.subject, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = ForgeColors.CrispWhite)
-                                Text("Page ${ann.page + 1} • $valueStr", fontSize = 12.sp, color = ForgeColors.MutedGrey)
+                                Text(ann.subject, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = ForgeColors.CrispWhite)
+                                Text("Sheet ${ann.page + 1} • $valueStr", fontSize = 11.sp, color = ForgeColors.MutedGrey)
                             }
                             Box(
                                 modifier = Modifier
-                                    .background(Color(ann.status.colorHex).copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, Color(ann.status.colorHex).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                    .background(Color(ann.status.colorHex).copy(0.18f), RoundedCornerShape(7.dp))
+                                    .border(1.dp, Color(ann.status.colorHex).copy(0.6f), RoundedCornerShape(7.dp))
                                     .clickable { onCycleStatus(ann.id) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
                             ) {
-                                Text(ann.status.label, color = Color(ann.status.colorHex), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(ann.status.label, color = Color(ann.status.colorHex), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            IconButton(onClick = { onDelete(ann.id) }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = ForgeColors.MutedGrey, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { onDelete(ann.id) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = ForgeColors.MutedGrey, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -191,7 +189,7 @@ fun MarkupsListSheet(
 @Composable
 private fun TakeoffStat(title: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 11.sp, color = ForgeColors.MutedGrey)
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ForgeColors.CadCyan)
+        Text(title, fontSize = 10.sp, color = ForgeColors.MutedGrey)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ForgeColors.RevuBlue)
     }
 }
