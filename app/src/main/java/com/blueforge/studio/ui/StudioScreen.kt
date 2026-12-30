@@ -499,11 +499,11 @@ private fun OverlayAlignmentBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text("Red=Old • Blue=$rev2Name ($offsetX,$offsetY)", color = ForgeColors.CrispWhite, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        ActionPill("←") { onNudge(-4, 0) }
-        ActionPill("→") { onNudge(4, 0) }
-        ActionPill("↑") { onNudge(0, -4) }
-        ActionPill("↓") { onNudge(0, 4) }
-        ActionPill("Change") { onPickNewRev2() }
+        ActionPill("←", { onNudge(-4, 0) })
+        ActionPill("→", { onNudge(4, 0) })
+        ActionPill("↑", { onNudge(0, -4) })
+        ActionPill("↓", { onNudge(0, 4) })
+        ActionPill("Change", { onPickNewRev2() })
         IconButton(onClick = onClose, modifier = Modifier.size(26.dp)) {
             Icon(Icons.Rounded.Close, contentDescription = "Close Overlay", tint = ForgeColors.CadRed, modifier = Modifier.size(16.dp))
         }
