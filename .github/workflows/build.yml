@@ -23,12 +23,27 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Extract ZIP & Build Debug APK
+        run: |
+          set -e
+          ZIP_FILE=$(ls -1v *.zip 2>/dev/null | tail -n 1 || true)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Building from ZIP: $ZIP_FILE"
+            rm -rf _zip_build
+            mkdir -p _zip_build
+            unzip -qo "$ZIP_FILE" -d _zip_build
+            PROJ_DIR=$(find _zip_build -maxdepth 2 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
+            cd "$PROJ_DIR"
+          else
+            echo "No ZIP found in root, building from repository root"
+          fi
+          gradle assembleDebug --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/out_apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out_apk/BlueForgeStudio-debug.apk"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: BlueForgeStudio-v2.0-RevuEdition-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: BlueForgeStudio-APK
+          path: out_apk/BlueForgeStudio-debug.apk
           retention-days: 30
